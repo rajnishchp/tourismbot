@@ -1,170 +1,117 @@
-#!/usr/bin/env python3
-"""
-Tourism Bot - Streamlit Web Application
-Main entry point for Streamlit Cloud
-"""
-
 import streamlit as st
 import os
+from mistralai import Mistral
 
-# Must be first Streamlit command
+# Page config
 st.set_page_config(
     page_title="Tourism Bot",
     page_icon="✈️",
-    layout="wide"
+    layout="wide",
+    initial_sidebar_state="expanded"
 )
 
+# Title
 st.title("✈️ Tourism Bot")
 st.markdown("Your AI-powered travel assistant powered by **Mistral AI**")
-
-# Import after page config
-try:
-    from mistralai import Mistral
-except ImportError:
-    st.error("❌ Mistral AI package not installed. Please check requirements.txt")
-    st.stop()
-
-st.markdown("---")
 
 # Sidebar
 with st.sidebar:
     st.header("⚙️ Settings")
     api_key = st.text_input(
-        "Enter Mistral API Key",
-        value=os.getenv("MISTRAL_API_KEY", ""),
-        type="password",
-        placeholder="mgTue4kdJpLYyp4D8jiCb0P6NBEQktfO"
+        "Mistral API Key",
+        value="mgTue4kdJpLYyp4D8jiCb0P6NBEQktfO",
+        type="password"
     )
-    
-    if not api_key:
-        api_key = "mgTue4kdJpLYyp4D8jiCb0P6NBEQktfO"
-    
-    st.info("""
-    **About Tourism Bot:**
-    - 🌍 Destination recommendations
-    - 🗓️ Best times to visit
-    - 💡 Travel tips
-    - 🏨 Accommodation ideas
-    - 💰 Budget planning
-    """)
+    st.info("Tourism Bot helps you discover destinations and plan amazing trips!")
 
-# Initialize session state
+# Session state
 if "messages" not in st.session_state:
     st.session_state.messages = []
 
 # System prompt
-SYSTEM_PROMPT = """You are an expert tourism assistant. Provide helpful information about:
+SYSTEM_PROMPT = """You are a helpful tourism assistant. Provide information about:
 - Tourist destinations worldwide
-- Travel tips and recommendations
-- Best times to visit
-- Local attractions
+- Travel tips and recommendations  
+- Best times to visit locations
+- Local attractions and activities
 - Budget travel advice
-- Safety tips
+- Safety tips for travelers"""
 
-Be friendly, informative, and encouraging."""
-
-def chat_with_mistral(user_message, api_key):
-    """Send message to Mistral AI and get response"""
+def get_response(user_msg, api_key):
+    """Get response from Mistral AI"""
     try:
-        client = Mistral(api_key=api_key.strip())
+        client = Mistral(api_key=api_key)
         
-        # Build conversation history
         messages = [{"role": "system", "content": SYSTEM_PROMPT}]
+        messages.extend(st.session_state.messages)
+        messages.append({"role": "user", "content": user_msg})
         
-        for msg in st.session_state.messages:
-            messages.append(msg)
-        
-        messages.append({"role": "user", "content": user_message})
-        
-        # Call Mistral API
         response = client.chat.complete(
             model="mistral-large-latest",
             messages=messages
         )
         
         return response.choices[0].message.content
-    
     except Exception as e:
-        return f"❌ Error: {str(e)}"
+        return f"Error: {str(e)}"
 
-# Display chat messages
-st.subheader("💬 Chat with Tourism Bot")
+# Main chat
+st.subheader("💬 Chat")
 
-# Show chat history
-for message in st.session_state.messages:
-    with st.chat_message(message["role"]):
-        st.write(message["content"])
+# Display messages
+for msg in st.session_state.messages:
+    with st.chat_message(msg["role"]):
+        st.write(msg["content"])
 
-# Chat input
-user_input = st.chat_input("Ask me about travel and tourism...")
+# User input
+user_input = st.chat_input("Ask about travel and tourism...")
 
 if user_input:
-    # Add user message to history and display
+    # Add user message
     st.session_state.messages.append({"role": "user", "content": user_input})
     with st.chat_message("user"):
         st.write(user_input)
     
     # Get bot response
-    with st.spinner("🤔 Thinking..."):
-        bot_response = chat_with_mistral(user_input, api_key)
+    with st.spinner("Thinking..."):
+        response = get_response(user_input, api_key)
     
-    # Add bot response to history and display
-    st.session_state.messages.append({"role": "assistant", "content": bot_response})
+    # Add bot message
+    st.session_state.messages.append({"role": "assistant", "content": response})
     with st.chat_message("assistant"):
-        st.write(bot_response)
+        st.write(response)
 
-# Example queries
+# Examples
 st.markdown("---")
-st.subheader("💡 Quick Examples")
+st.subheader("💡 Example Questions")
 
+st.write("Click on an example or type your own question:")
 col1, col2, col3 = st.columns(3)
 
-with col1:
-    if st.button("🗼 Tokyo Guide"):
-        test_query = "What are the top 5 attractions in Tokyo?"
-        st.session_state.messages.append({"role": "user", "content": test_query})
-        with st.chat_message("user"):
-            st.write(test_query)
-        
-        with st.spinner("Getting info..."):
-            response = chat_with_mistral(test_query, api_key)
-        
-        st.session_state.messages.append({"role": "assistant", "content": response})
-        with st.chat_message("assistant"):
-            st.write(response)
+examples = [
+    ("Paris", "What are the best attractions in Paris?"),
+    ("Beaches", "Best beach destinations in the world?"),
+    ("Budget", "How to travel on a tight budget?")
+]
 
-with col2:
-    if st.button("🏖️ Beach Destinations"):
-        test_query = "Best beach destinations for families?"
-        st.session_state.messages.append({"role": "user", "content": test_query})
-        with st.chat_message("user"):
-            st.write(test_query)
-        
-        with st.spinner("Getting info..."):
-            response = chat_with_mistral(test_query, api_key)
-        
-        st.session_state.messages.append({"role": "assistant", "content": response})
-        with st.chat_message("assistant"):
-            st.write(response)
-
-with col3:
-    if st.button("💰 Budget Travel"):
-        test_query = "Tips for traveling on a tight budget?"
-        st.session_state.messages.append({"role": "user", "content": test_query})
-        with st.chat_message("user"):
-            st.write(test_query)
-        
-        with st.spinner("Getting info..."):
-            response = chat_with_mistral(test_query, api_key)
-        
-        st.session_state.messages.append({"role": "assistant", "content": response})
-        with st.chat_message("assistant"):
-            st.write(response)
+for idx, (label, question) in enumerate(examples):
+    col = [col1, col2, col3][idx]
+    with col:
+        if st.button(f"🌍 {label}"):
+            st.session_state.messages.append({"role": "user", "content": question})
+            with st.chat_message("user"):
+                st.write(question)
+            
+            with st.spinner("Getting info..."):
+                response = get_response(question, api_key)
+            
+            st.session_state.messages.append({"role": "assistant", "content": response})
+            with st.chat_message("assistant"):
+                st.write(response)
 
 # Clear button
-if st.button("🔄 Clear Chat History"):
+if st.button("🔄 Clear Chat"):
     st.session_state.messages = []
-    st.rerun()
 
 st.markdown("---")
 st.caption("Made with ❤️ using Mistral AI & Streamlit")
